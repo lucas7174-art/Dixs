@@ -46,8 +46,11 @@ app.use(helmet({
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
       scriptSrc: ["'self'"],
       frameAncestors: ["'none'"],
+      // Force HTTPS only in production: locally the app is served over plain http.
+      upgradeInsecureRequests: config.isProd ? [] : null,
     },
   },
+  strictTransportSecurity: config.isProd,
   crossOriginEmbedderPolicy: false,
 }));
 app.use(cors({ origin: config.appUrl, credentials: true }));
