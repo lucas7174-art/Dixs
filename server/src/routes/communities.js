@@ -121,11 +121,12 @@ r.post('/', requireVerified, ah(async (req, res) => {
     db.prepare('INSERT INTO members (community_id, user_id, joined_at) VALUES (?, ?, ?)').run(id, req.user.id, now());
     db.prepare('INSERT INTO member_roles (community_id, user_id, role_id) VALUES (?, ?, ?)').run(id, req.user.id, roleIds.owner);
 
-    // A new community starts minimal: one text channel and one voice room, no categories.
-    for (const [name, type, pos] of [['geral', 'text', 0], ['Sala geral', 'voice', 1]]) {
-      db.prepare('INSERT INTO channels (id, community_id, category_id, type, name, position, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?)')
-        .run(newId(), id, type, name, pos, now());
-    }
+    // A new community starts minimal: a text category with #geral and a voice category with "Sala geral".
+    [['Canais de texto', 'geral', 'text'], ['Canais de voz', 'Sala geral', 'voice']].forEach(([catName, name, type], i) => {
+      const catId = newId();
+      db.prepare('INSERT INTO categories (id, community_id, name, position, created_at) VALUES (?, ?, ?, ?, ?)').run(catId, id, catName, i, now());
+      db.prepare('INSERT INTO channels (id, community_id, category_id, type, name, position, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)').run(newId(), id, catId, type, name, now());
+    });
   })();
   audit(id, req.user.id, 'community.create', 'community', id);
   userSocketsJoin(req.user.id, rooms.community(id));

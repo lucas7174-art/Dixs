@@ -20,6 +20,10 @@ const requireStripe = () => {
   return stripe;
 };
 
+// Where Stripe sends the person back. In production, the configured public URL; locally, the
+// address the browser is actually using (localhost vs 127.0.0.1 have separate login cookies).
+const returnBase = (req) => (config.isProd ? config.appUrl : `${req.protocol}://${req.get('host')}`);
+
 const amountFor = (plan, interval) => (interval === 'year' ? yearlyPrice(plan) : plan.price_monthly_cents);
 
 async function ensureProduct(planKey) {
@@ -76,12 +80,13 @@ r.post('/checkout', requireAuth, requireVerified, ah(async (req, res) => {
   // Existing paid Stripe subscription: change the plan in place (prorated).
   if (current?.provider === 'stripe' && current.provider_subscription_id) {
     const sub = await s.subscriptions.retrieve(current.provider_subscription_id);
-    await s.subscriptions.update(sub.id, {
+    const updated = await s.subscriptions.update(sub.id, {
       items: [{ id: sub.items.data[0].id, price_data: await priceData(plan, body.interval) }],
       proration_behavior: 'create_prorations',
       cancel_at_period_end: false,
       metadata: { user_id: req.user.id, plan_key: plan.key, interval: body.interval },
     });
+    upsertSubscription(updated); // the webhook confirms it too; this makes the change visible right away
     return res.json({ updated: true });
   }
 
@@ -94,8 +99,8 @@ r.post('/checkout', requireAuth, requireVerified, ah(async (req, res) => {
     client_reference_id: req.user.id,
     allow_promotion_codes: true,
     locale: 'pt-BR',
-    success_url: `${config.appUrl}/app/billing?status=success`,
-    cancel_url: `${config.appUrl}/app/billing?status=canceled`,
+    success_url: `${returnBase(req)}/app/billing?status=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${returnBase(req)}/app/billing?status=canceled`,
   });
   res.json({ url: session.url });
 }));
@@ -104,8 +109,27 @@ r.post('/portal', requireAuth, ah(async (req, res) => {
   const s = requireStripe();
   const customer = db.prepare("SELECT customer_id FROM billing_customers WHERE user_id = ? AND provider = 'stripe'").get(req.user.id);
   if (!customer) throw notFound('Nenhuma assinatura paga encontrada.');
-  const session = await s.billingPortal.sessions.create({ customer: customer.customer_id, return_url: `${config.appUrl}/app/billing` });
+  const session = await s.billingPortal.sessions.create({ customer: customer.customer_id, return_url: `${returnBase(req)}/app/billing` });
   res.json({ url: session.url });
+}));
+
+/**
+ * Called when Stripe sends the person back after paying. Reads the checkout session straight from
+ * Stripe so the plan activates even when webhooks are not reachable (e.g. running on your own computer).
+ * Idempotent with the webhook: both write through the same upserts.
+ */
+r.post('/sync', requireAuth, ah(async (req, res) => {
+  const s = requireStripe();
+  const { session_id } = parse(z.object({ session_id: z.string().startsWith('cs_').max(255) }), req.body);
+  const session = await s.checkout.sessions.retrieve(session_id, { expand: ['subscription', 'subscription.latest_invoice'] });
+  if (session.client_reference_id !== req.user.id) throw notFound();
+  const sub = session.subscription;
+  if (sub && typeof sub === 'object') {
+    upsertSubscription(sub);
+    const inv = sub.latest_invoice;
+    if (inv && typeof inv === 'object' && inv.status === 'paid') recordInvoice(inv, 'paid');
+  }
+  res.json({ ok: true, status: session.status, payment_status: session.payment_status });
 }));
 
 r.post('/cancel', requireAuth, ah(async (req, res) => {

@@ -58,10 +58,11 @@ Testes de integração da API: `npm test`. Lint do frontend: `npm run lint`.
 
 ### Stripe
 
-1. Crie uma conta e copie a chave secreta para `STRIPE_SECRET_KEY`.
+1. Crie uma conta em stripe.com e, com o **modo de teste** ligado, copie a **chave secreta** (`sk_test_...`) em *Desenvolvedores → Chaves de API* para `STRIPE_SECRET_KEY` em `server/.env`. Reinicie o servidor.
 2. Os produtos e preços são criados automaticamente a partir dos planos configurados no painel (não é preciso cadastrá-los no Stripe).
-3. Crie um endpoint de webhook apontando para `https://SEU_DOMINIO/api/billing/webhook` com os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` e `invoice.payment_failed`, e copie o segredo para `STRIPE_WEBHOOK_SECRET`. Em desenvolvimento: `stripe listen --forward-to localhost:4000/api/billing/webhook`.
-4. Ative o Portal do Cliente no Stripe para permitir troca de cartão e download de faturas.
+3. Ao voltar do pagamento, o Dixs consulta o Stripe e ativa o plano na hora, então no seu computador só a chave já basta para testar. No modo de teste, use o cartão `4242 4242 4242 4242`, qualquer data futura e qualquer CVC.
+4. Em produção, crie também um endpoint de webhook apontando para `https://SEU_DOMINIO/api/billing/webhook` com os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` e `invoice.payment_failed`, e copie o segredo para `STRIPE_WEBHOOK_SECRET`. É ele que mantém renovações, falhas de pagamento e cancelamentos feitos no Stripe em dia. Para testar no computador: `stripe listen --forward-to localhost:4000/api/billing/webhook`.
+5. Ative o Portal do Cliente no Stripe para permitir troca de cartão e download de faturas.
 
 ### IA
 

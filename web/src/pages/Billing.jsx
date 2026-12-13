@@ -23,9 +23,15 @@ export default function Billing() {
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const s = params.get('status');
-    if (s === 'success') { toast({ type: 'success', title: 'Pagamento recebido!', body: 'Sua assinatura será ativada em instantes.' }); setTimeout(() => { load(); refresh(); }, 2500); }
+    const sessionId = params.get('session_id');
+    if (s === 'success') {
+      toast({ type: 'success', title: 'Pagamento recebido!', body: 'Ativando sua assinatura…' });
+      const done = () => { load(); refresh(); };
+      if (sessionId) api.post('/billing/sync', { session_id: sessionId }).then(done).catch((err) => { toastError(err); done(); });
+      else setTimeout(done, 2500);
+    }
     if (s === 'canceled') toast({ title: 'Checkout cancelado.' });
-    if (s) { params.delete('status'); setParams(params, { replace: true }); }
+    if (s) { params.delete('status'); params.delete('session_id'); setParams(params, { replace: true }); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (me?.subscription?.interval) setInterval(me.subscription.interval); }, [me?.subscription?.interval]);
 

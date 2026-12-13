@@ -95,8 +95,9 @@ test('create community with default roles and channels; plan limit enforced', as
   assert.equal(r.status, 201);
   community = r.data;
   assert.deepEqual(community.roles.map((x) => x.key).filter(Boolean), ['owner', 'admin', 'moderator', 'member', 'visitor']);
-  assert.deepEqual(community.categories, [], 'no categories on a new community');
-  assert.deepEqual(community.channels.map((c) => [c.name, c.type, c.category_id]), [['geral', 'text', null], ['Sala geral', 'voice', null]]);
+  assert.deepEqual(community.categories.map((c) => c.name), ['Canais de texto', 'Canais de voz']);
+  const catName = (id) => community.categories.find((c) => c.id === id)?.name;
+  assert.deepEqual(community.channels.map((c) => [c.name, c.type, catName(c.category_id)]), [['geral', 'text', 'Canais de texto'], ['Sala geral', 'voice', 'Canais de voz']]);
   general = community.channels.find((c) => c.name === 'geral');
   r = await alice.call('POST', '/api/communities', { name: 'Segunda' });
   assert.equal(r.status, 402, 'free plan allows one community');
@@ -231,6 +232,8 @@ test('AI and billing report honest configuration errors', async () => {
   r = await alice.call('POST', '/api/billing/checkout', { plan: 'pro', interval: 'year' });
   assert.equal(r.status, 503);
   assert.match(r.data.error, /STRIPE_SECRET_KEY/);
+  r = await alice.call('POST', '/api/billing/sync', { session_id: 'cs_test_123' });
+  assert.equal(r.status, 503);
 });
 
 test('platform admin: overview, manual plan grant, plan editing', async () => {
