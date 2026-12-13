@@ -17,7 +17,7 @@ const logs = [];
 
 before(async () => {
   proc = spawn(process.execPath, ['src/index.js'], {
-    env: { ...process.env, PORT: String(PORT), DATABASE_PATH: path.join(tmp, 'db.sqlite'), UPLOAD_DIR: path.join(tmp, 'up'), APP_URL: 'http://localhost:5173', API_URL: BASE, LOG_LEVEL: 'info', ANTHROPIC_API_KEY: '', STRIPE_SECRET_KEY: '', SMTP_HOST: '' },
+    env: { ...process.env, PORT: String(PORT), DATABASE_PATH: path.join(tmp, 'db.sqlite'), UPLOAD_DIR: path.join(tmp, 'up'), APP_URL: 'http://localhost:5173', API_URL: BASE, LOG_LEVEL: 'info', ANTHROPIC_API_KEY: '', STRIPE_SECRET_KEY: '', SMTP_HOST: '', REQUIRE_EMAIL_VERIFICATION: 'true' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   proc.stdout.on('data', (d) => logs.push(d.toString()));

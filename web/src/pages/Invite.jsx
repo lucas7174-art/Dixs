@@ -36,7 +36,7 @@ export default function InvitePage() {
                 <div className="row small muted" style={{ justifyContent: 'center', gap: 6, marginBottom: 24 }}><Users size={14} />{inv.community.member_count} membro(s)</div>
                 {inv.community.is_member ? <Link className="btn primary lg block" to={`/app/c/${inv.community.id}`}>Abrir comunidade</Link>
                   : user ? (
-                    user.email_verified ? <button className="btn primary lg block" disabled={busy} onClick={accept}>{busy ? <Spinner size={16} /> : 'Aceitar convite'}</button>
+                    !user.must_verify ? <button className="btn primary lg block" disabled={busy} onClick={accept}>{busy ? <Spinner size={16} /> : 'Aceitar convite'}</button>
                       : <div className="alert warning">Confirme seu e-mail para entrar em comunidades. Verifique sua caixa de entrada.</div>
                   ) : (
                     <div className="col"><Link className="btn primary lg block" to={`/register?next=${next}`}>Criar conta e entrar</Link><Link className="btn ghost block" to={`/login?next=${next}`}>Já tenho conta</Link></div>

@@ -94,7 +94,7 @@ function AccountTab() {
       <h1>Conta e segurança</h1>
       <p className="lead">E-mail, senha, sessões ativas e exclusão de conta.</p>
       <div className="card flat" style={{ marginBottom: 20 }}>
-        <div className="row between"><div><div className="small muted">E-mail</div><div className="bold">{user.email}</div></div>{user.email_verified ? <span className="badge success">Verificado</span> : <button className="btn sm ghost" onClick={() => api.post('/auth/resend-verification').then(() => toast({ type: 'success', title: 'Link reenviado' })).catch(toastError)}>Reenviar verificação</button>}</div>
+        <div className="row between"><div><div className="small muted">E-mail</div><div className="bold">{user.email}</div></div>{user.email_verified ? <span className="badge success">Verificado</span> : !user.must_verify ? <span className="badge">Não verificado</span> : <button className="btn sm ghost" onClick={() => api.post('/auth/resend-verification').then(() => toast({ type: 'success', title: 'Link reenviado' })).catch(toastError)}>Reenviar verificação</button>}</div>
       </div>
       <div className="section-title">Alterar e-mail</div>
       <div className="grid-2">

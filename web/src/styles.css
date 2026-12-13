@@ -602,3 +602,7 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
   .discover-hero { padding: 24px 16px; }
 }
 @media (max-width: 900px) { .auth-card .mobile-only { display: block !important; } }
+.seg-scroll { min-width: 0; overflow-x: auto; scrollbar-width: none; flex-shrink: 1; }
+.seg-scroll::-webkit-scrollbar { display: none; }
+.seg-scroll button { white-space: nowrap; }
+@media (max-width: 700px) { .home-title { display: none !important; } }

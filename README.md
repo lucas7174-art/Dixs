@@ -8,7 +8,20 @@ dixs/
 └── web/      Aplicação React (Vite)
 ```
 
-## Como rodar
+## Publicar na internet (acesso pelo celular e pelo computador)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/lucas7174-art/dixs)
+
+1. Clique no botão acima e entre no Render com sua conta do GitHub.
+2. Confirme a criação do serviço **dixs** (plano Starter com disco de 1 GB, onde ficam o banco e os arquivos).
+3. Aguarde o build (~3 minutos). O Render mostra o endereço do app, algo como `https://dixs-xxxx.onrender.com`.
+4. Abra o endereço, crie sua conta — **a primeira conta vira administradora da plataforma**.
+
+No celular, abra o mesmo endereço e use **"Adicionar à tela inicial"** (Android: menu ⋮ do Chrome; iPhone: botão Compartilhar do Safari) para usar o Dixs como aplicativo.
+
+Recursos opcionais são ativados depois em *Render → dixs → Environment*: `SMTP_*` (e-mails e verificação de conta), `STRIPE_*` (cobrança), `ANTHROPIC_API_KEY` (IA), `TURN_*` (chamadas em redes restritivas). Sem serviço de e-mail, a verificação de conta não é exigida.
+
+## Como rodar localmente
 
 Requisitos: Node.js 22+.
 

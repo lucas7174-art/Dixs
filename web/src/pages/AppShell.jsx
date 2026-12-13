@@ -33,7 +33,7 @@ function Shell() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh' }}>
       {config?.maintenance_message && <div className="banner-bar warning">{config.maintenance_message}</div>}
-      {!user.email_verified && (
+      {user.must_verify && (
         <div className="banner-bar">
           Confirme seu e-mail ({user.email}) para criar comunidades e enviar mensagens.
           <button disabled={resent} onClick={async () => { await api.post('/auth/resend-verification').catch(() => {}); setResent(true); }}>{resent ? 'Enviado ✓' : 'Reenviar e-mail'}</button>

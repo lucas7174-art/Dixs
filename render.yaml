@@ -1,0 +1,25 @@
+# Publicação com um clique no Render (https://render.com).
+# Um único serviço serve o app e a API; o banco SQLite e os arquivos enviados
+# ficam no disco persistente montado em /var/data.
+services:
+  - type: web
+    name: dixs
+    runtime: node
+    plan: starter            # o plano gratuito não tem disco persistente (os dados seriam apagados)
+    region: virginia
+    buildCommand: npm --prefix server ci && npm --prefix web ci --include=dev && npm --prefix web run build
+    startCommand: npm --prefix server start
+    healthCheckPath: /api/health
+    disk:
+      name: dixs-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_PATH
+        value: /var/data/dixs.db
+      - key: UPLOAD_DIR
+        value: /var/data/uploads

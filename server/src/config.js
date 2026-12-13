@@ -9,8 +9,9 @@ export const config = {
   env: env.NODE_ENV || 'development',
   isProd: env.NODE_ENV === 'production',
   port: Number(env.PORT || 4000),
-  appUrl: (env.APP_URL || 'http://localhost:5173').replace(/\/$/, ''),
-  apiUrl: (env.API_URL || `http://localhost:${env.PORT || 4000}`).replace(/\/$/, ''),
+  // RENDER_EXTERNAL_URL is set automatically by Render; on a single-host deploy app and API share the URL.
+  appUrl: (env.APP_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:5173').replace(/\/$/, ''),
+  apiUrl: (env.API_URL || env.APP_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${env.PORT || 4000}`).replace(/\/$/, ''),
   dbPath: env.DATABASE_PATH || path.join(root, 'data', 'dixs.db'),
   uploadDir: env.UPLOAD_DIR || path.join(root, 'data', 'uploads'),
   webDist: env.WEB_DIST || path.join(root, '..', 'web', 'dist'),

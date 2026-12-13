@@ -103,8 +103,8 @@ export default function Home() {
       <main className="main">
         <div className="topbar">
           <MobileNavButton />
-          <div className="title"><Users size={18} /> Amigos</div>
-          <div className="seg" style={{ marginLeft: 8 }}>
+          <div className="title home-title"><Users size={18} /> Amigos</div>
+          <div className="seg seg-scroll" style={{ marginLeft: 8 }}>
             {[['online', 'Online'], ['all', 'Todos'], ['pending', `Pendentes${rel?.incoming.length ? ` (${rel.incoming.length})` : ''}`], ['blocked', 'Bloqueados'], ['add', 'Adicionar']].map(([k, l]) => (
               <button key={k} className={tab === k ? 'active' : ''} onClick={() => setParams({ tab: k })}>{l}</button>
             ))}

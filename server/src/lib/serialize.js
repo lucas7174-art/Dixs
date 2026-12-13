@@ -1,3 +1,4 @@
+import { getSetting } from './settings.js';
 import { db } from '../db.js';
 import { safeJson } from './util.js';
 import { isOnline } from '../realtime/presence.js';
@@ -19,7 +20,7 @@ export function publicUser(u, { viewerId } = {}) {
 export function selfUser(u) {
   return {
     ...publicUser(u, { viewerId: u.id }),
-    email: u.email, email_verified: !!u.email_verified_at, chosen_status: u.status,
+    email: u.email, email_verified: !!u.email_verified_at, must_verify: !u.email_verified_at && !!getSetting('require_email_verification'), chosen_status: u.status,
     is_platform_admin: !!u.is_platform_admin, theme: u.theme,
     privacy: { dms: u.privacy_dms, friend_requests: u.privacy_friend_requests, show_online: !!u.privacy_show_online },
     notify_prefs: safeJson(u.notify_prefs, {}),
