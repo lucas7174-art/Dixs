@@ -101,7 +101,6 @@ r.post('/', requireVerified, ah(async (req, res) => {
     name: z.string().trim().min(2).max(60),
     description: z.string().max(500).default(''),
     visibility: z.enum(['public', 'private']).default('private'),
-    template: z.enum(['default', 'study', 'team', 'gaming']).default('default'),
   }), req.body);
   const plan = userPlan(req.user.id);
   const owned = db.prepare('SELECT COUNT(*) n FROM communities WHERE owner_id = ?').get(req.user.id).n;
@@ -122,27 +121,10 @@ r.post('/', requireVerified, ah(async (req, res) => {
     db.prepare('INSERT INTO members (community_id, user_id, joined_at) VALUES (?, ?, ?)').run(id, req.user.id, now());
     db.prepare('INSERT INTO member_roles (community_id, user_id, role_id) VALUES (?, ?, ?)').run(id, req.user.id, roleIds.owner);
 
-    const templates = {
-      default: [['Informações', [['boas-vindas', 'announcement'], ['regras', 'text']]], ['Canais de texto', [['geral', 'text'], ['off-topic', 'text']]], ['Fórum', [['discussões', 'forum']]], ['Canais de voz', [['Sala geral', 'voice'], ['Reunião', 'voice']]]],
-      study: [['Informações', [['avisos', 'announcement']]], ['Estudos', [['geral', 'text'], ['dúvidas', 'forum'], ['materiais', 'text']]], ['Voz', [['Sala de estudo', 'voice']]]],
-      team: [['Empresa', [['comunicados', 'announcement'], ['geral', 'text']]], ['Projetos', [['projetos', 'forum'], ['desenvolvimento', 'text']]], ['Reuniões', [['Daily', 'voice'], ['Reunião geral', 'voice']]]],
-      gaming: [['Início', [['avisos', 'announcement'], ['geral', 'text'], ['clipes', 'text']]], ['Jogos', [['procurando-grupo', 'forum']]], ['Voz', [['Squad 1', 'voice'], ['Squad 2', 'voice']]]],
-    };
-    let cpos = 0;
-    for (const [catName, chans] of templates[body.template]) {
-      const catId = newId();
-      db.prepare('INSERT INTO categories (id, community_id, name, position, created_at) VALUES (?, ?, ?, ?, ?)').run(catId, id, catName, cpos++, now());
-      let pos = 0;
-      for (const [name, type] of chans) {
-        db.prepare('INSERT INTO channels (id, community_id, category_id, type, name, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .run(newId(), id, catId, type, name, pos++, now());
-      }
-    }
-    // Announcement channels: only moderators+ post by default.
-    for (const ch of db.prepare("SELECT id FROM channels WHERE community_id = ? AND type = 'announcement'").all(id)) {
-      for (const key of ['member', 'visitor']) {
-        db.prepare("INSERT INTO channel_overwrites (channel_id, target_type, target_id, allow, deny) VALUES (?, 'role', ?, 0, ?)").run(ch.id, roleIds[key], P.SEND_MESSAGES);
-      }
+    // A new community starts minimal: one text channel and one voice room, no categories.
+    for (const [name, type, pos] of [['geral', 'text', 0], ['Sala geral', 'voice', 1]]) {
+      db.prepare('INSERT INTO channels (id, community_id, category_id, type, name, position, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?)')
+        .run(newId(), id, type, name, pos, now());
     }
   })();
   audit(id, req.user.id, 'community.create', 'community', id);

@@ -103,7 +103,7 @@ export function CreateCommunityModal({ onClose }) {
   const { toastError } = useUi();
   const nav = useNavigate();
   const [mode, setMode] = useState('create');
-  const [form, setForm] = useState({ name: '', description: '', visibility: 'private', template: 'default' });
+  const [form, setForm] = useState({ name: '', description: '', visibility: 'private' });
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -143,11 +143,6 @@ export function CreateCommunityModal({ onClose }) {
           {error && <div className="alert error">{error.message}{error.code === 'plan_limit' && <> <a href="/app/billing">Ver planos</a></>}</div>}
           <div className="field"><label>Nome</label><input className="input" autoFocus maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex.: Comunidade Dev Brasil" /></div>
           <div className="field"><label>Descrição</label><textarea className="textarea" maxLength={500} rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Sobre o que é a comunidade?" /></div>
-          <div className="field"><label>Modelo</label>
-            <div className="seg">
-              {[['default', 'Geral'], ['team', 'Equipe'], ['study', 'Estudos'], ['gaming', 'Gamers']].map(([k, l]) => <button key={k} className={form.template === k ? 'active' : ''} onClick={() => setForm({ ...form, template: k })}>{l}</button>)}
-            </div>
-          </div>
           <div className="field"><label>Visibilidade</label>
             <div className="seg">
               <button className={form.visibility === 'private' ? 'active' : ''} onClick={() => setForm({ ...form, visibility: 'private' })}>Privada</button>

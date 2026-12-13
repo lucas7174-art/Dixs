@@ -95,8 +95,9 @@ test('create community with default roles and channels; plan limit enforced', as
   assert.equal(r.status, 201);
   community = r.data;
   assert.deepEqual(community.roles.map((x) => x.key).filter(Boolean), ['owner', 'admin', 'moderator', 'member', 'visitor']);
+  assert.deepEqual(community.categories, [], 'no categories on a new community');
+  assert.deepEqual(community.channels.map((c) => [c.name, c.type, c.category_id]), [['geral', 'text', null], ['Sala geral', 'voice', null]]);
   general = community.channels.find((c) => c.name === 'geral');
-  assert.ok(general);
   r = await alice.call('POST', '/api/communities', { name: 'Segunda' });
   assert.equal(r.status, 402, 'free plan allows one community');
 });
@@ -212,7 +213,9 @@ test('events and forum', async () => {
   assert.equal(r.status, 201);
   r = await bob.call('PUT', `/api/events/${r.data.id}/rsvp`);
   assert.equal(r.data.going, true);
-  const forum = community.channels.find((c) => c.type === 'forum');
+  r = await alice.call('POST', `/api/communities/${community.id}/channels`, { name: 'discussões', type: 'forum' });
+  assert.equal(r.status, 201);
+  const forum = r.data;
   r = await bob.call('POST', `/api/channels/${forum.id}/posts`, { title: 'Dúvida sobre Node', content: 'Qual versão usar?' });
   assert.equal(r.status, 201);
   const post = r.data;
