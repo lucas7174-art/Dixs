@@ -114,7 +114,11 @@ app.use((err, req, res, _next) => {
     return res.status(413).json({ error: msg, code: err.code });
   }
   if (err?.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido.', code: 'bad_json' });
-  if (err?.type === 'StripeInvalidRequestError' || err?.rawType === 'invalid_request_error') {
+  if (err?.type === 'StripeAuthenticationError') {
+    log.error('stripe auth error', { path: req.path });
+    return res.status(502).json({ error: 'O Stripe recusou a chave configurada. Confira a conexão em Painel global → Pagamentos.', code: 'payment_provider' });
+  }
+  if (String(err?.type || '').startsWith('Stripe') || err?.rawType === 'invalid_request_error') {
     log.error('stripe error', { err, path: req.path });
     return res.status(502).json({ error: 'Falha ao comunicar com o provedor de pagamentos.', code: 'payment_provider' });
   }

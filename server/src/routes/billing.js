@@ -1,6 +1,5 @@
 import express, { Router } from 'express';
 import { z } from 'zod';
-import Stripe from 'stripe';
 import { db } from '../db.js';
 import { config } from '../config.js';
 import { ah, parse, newId, now, badRequest, notFound, HttpError } from '../lib/util.js';
@@ -10,13 +9,15 @@ import { log } from '../lib/logger.js';
 import { notify } from '../lib/notify.js';
 import { emitTo, rooms } from '../realtime/hub.js';
 
-const stripe = config.stripe.secretKey ? new Stripe(config.stripe.secretKey) : null;
-export const billingConfigured = () => Boolean(stripe);
+import { getStripe, stripeWebhookSecret } from '../lib/stripe.js';
+
+export const billingConfigured = () => Boolean(getStripe());
 
 const r = Router();
 
 const requireStripe = () => {
-  if (!stripe) throw new HttpError(503, 'Pagamentos ainda não estão configurados nesta instalação (STRIPE_SECRET_KEY ausente).', 'billing_not_configured');
+  const stripe = getStripe();
+  if (!stripe) throw new HttpError(503, 'Pagamentos ainda não estão configurados nesta instalação. Conecte o Stripe no Painel global → Pagamentos (ou defina STRIPE_SECRET_KEY no servidor).', 'billing_not_configured');
   return stripe;
 };
 
@@ -29,7 +30,7 @@ const amountFor = (plan, interval) => (interval === 'year' ? yearlyPrice(plan) :
 async function ensureProduct(planKey) {
   const row = db.prepare('SELECT * FROM plans WHERE key = ?').get(planKey);
   if (row.stripe_product_id) return row.stripe_product_id;
-  const product = await stripe.products.create({ name: `Dixs ${row.name}`, metadata: { plan_key: row.key } });
+  const product = await requireStripe().products.create({ name: `Dixs ${row.name}`, metadata: { plan_key: row.key } });
   db.prepare('UPDATE plans SET stripe_product_id = ? WHERE key = ?').run(product.id, row.key);
   return product.id;
 }
@@ -37,7 +38,7 @@ async function ensureProduct(planKey) {
 async function ensureCustomer(user) {
   const existing = db.prepare("SELECT customer_id FROM billing_customers WHERE user_id = ? AND provider = 'stripe'").get(user.id);
   if (existing) return existing.customer_id;
-  const customer = await stripe.customers.create({ email: user.email, name: user.display_name, metadata: { user_id: user.id } });
+  const customer = await requireStripe().customers.create({ email: user.email, name: user.display_name, metadata: { user_id: user.id } });
   db.prepare("INSERT INTO billing_customers (user_id, provider, customer_id) VALUES (?, 'stripe', ?)").run(user.id, customer.id);
   return customer.id;
 }
@@ -196,10 +197,11 @@ function recordInvoice(inv, status) {
 export const stripeWebhook = express.raw({ type: 'application/json' });
 export const stripeWebhookHandler = ah(async (req, res) => {
   const s = requireStripe();
-  if (!config.stripe.webhookSecret) throw new HttpError(503, 'STRIPE_WEBHOOK_SECRET ausente.');
+  const webhookSecret = stripeWebhookSecret();
+  if (!webhookSecret) throw new HttpError(503, 'Segredo do webhook do Stripe não configurado.');
   let event;
   try {
-    event = s.webhooks.constructEvent(req.body, req.headers['stripe-signature'], config.stripe.webhookSecret);
+    event = s.webhooks.constructEvent(req.body, req.headers['stripe-signature'], webhookSecret);
   } catch (err) {
     log.warn('invalid stripe signature', { err: err.message });
     return res.status(400).send('invalid signature');

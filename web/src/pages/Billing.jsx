@@ -64,7 +64,7 @@ export default function Billing() {
     <div className="page-scroll"><div style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 24px 60px' }}>
       <div className="row" style={{ marginBottom: 6 }}><MobileNavButton /><h1 style={{ margin: 0, fontSize: 24, letterSpacing: '-.02em' }}>Planos e assinatura</h1></div>
       <p className="muted" style={{ marginTop: 0 }}>Gerencie seu plano, uso e pagamentos.</p>
-      {!me.payments_enabled && <div className="alert warning">Pagamentos ainda não estão configurados nesta instalação (defina STRIPE_SECRET_KEY no servidor). O administrador da plataforma também pode conceder planos manualmente.</div>}
+      {!me.payments_enabled && <div className="alert warning">Pagamentos ainda não estão configurados. O administrador da plataforma conecta o Stripe em Painel global → Pagamentos, e também pode conceder planos manualmente.</div>}
       <div className="grid-3" style={{ marginBottom: 28 }}>
         <div className="stat"><div className="k">Plano atual</div><div className="v">{me.plan.name}</div>
           <div className="d">{sub ? <><span className={`badge ${STATUS[sub.status]?.[1] || ''}`}>{STATUS[sub.status]?.[0] || sub.status}</span> {sub.amount_cents ? `${fmtMoney(sub.amount_cents)}/${sub.interval === 'year' ? 'ano' : 'mês'}` : sub.provider === 'manual' ? 'concedido pelo administrador' : ''}</> : 'Gratuito'}</div>

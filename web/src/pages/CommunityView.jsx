@@ -122,8 +122,8 @@ function CommunitySidebar({ community, activeId, voiceStates }) {
   const groups = [{ id: null, name: null }, ...community.categories].map((cat) => ({ ...cat, channels: community.channels.filter((c) => (c.category_id || null) === cat.id).sort((a, b) => a.position - b.position) }));
 
   const headerMenu = (e) => openMenu(e, [
-    can(perms, P.CREATE_INVITE) && { label: 'Convidar pessoas', icon: <UserPlus size={15} />, onClick: () => setModal({ type: 'invite' }) },
     isModerator(perms) && { label: 'Administração', icon: <Shield size={15} />, onClick: () => nav(`/app/c/${community.id}/admin`) },
+    can(perms, P.CREATE_INVITE) && { label: 'Convidar pessoas', icon: <UserPlus size={15} />, onClick: () => setModal({ type: 'invite' }) },
     can(perms, P.MANAGE_CHANNELS) && { label: 'Criar canal', icon: <Plus size={15} />, onClick: () => setModal({ type: 'channel' }) },
     can(perms, P.MANAGE_CHANNELS) && { label: 'Criar categoria', icon: <FolderPlus size={15} />, onClick: () => setModal({ type: 'category' }) },
     { label: 'Eventos', icon: <CalendarDays size={15} />, onClick: () => nav(`/app/c/${community.id}/events`) },
@@ -143,7 +143,6 @@ function CommunitySidebar({ community, activeId, voiceStates }) {
       </div>
       <div className="sidebar-scroll">
         <Link to={`/app/c/${community.id}/events`} className={`chan ${activeId === 'events' ? 'active' : ''}`}><CalendarDays size={18} />Eventos</Link>
-        {isModerator(perms) && <Link to={`/app/c/${community.id}/admin`} className="chan"><Shield size={18} />Administração</Link>}
         {groups.map((g) => (g.id === null && g.channels.length === 0 ? null : (
           <div key={g.id || 'root'}>
             {g.id && (
@@ -273,7 +272,7 @@ export function ChannelModal({ community, channel, categoryId, onClose, onCreate
     } catch (err) { toastError(err); }
   };
   const del = async () => {
-    if (!(await confirm({ title: `Excluir #${channel.name}?`, body: 'Todas as mensagens do canal serão perdidas.', typeToConfirm: channel.name, danger: true, confirmLabel: 'Excluir canal' }))) return;
+    if (!(await confirm({ title: `Excluir ${channel.type === 'voice' ? '' : '#'}${channel.name}?`, body: channel.type === 'voice' ? 'A sala de voz será removida.' : 'Todas as mensagens do canal serão perdidas.', danger: true, confirmLabel: 'Excluir canal' }))) return;
     try { await api.del(`/communities/${community.id}/channels/${channel.id}`); onClose(); nav(`/app/c/${community.id}`); } catch (err) { toastError(err); }
   };
   return (

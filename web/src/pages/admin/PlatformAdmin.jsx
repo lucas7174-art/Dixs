@@ -45,7 +45,7 @@ function Overview() {
     <>
       <H title="Visão geral" lead="Saúde do negócio e da plataforma." />
       {(!o.integrations.payments || !o.integrations.email || !o.integrations.ai) && (
-        <div className="alert warning">Integrações pendentes: {[!o.integrations.payments && 'pagamentos (STRIPE_SECRET_KEY)', !o.integrations.email && 'e-mail (SMTP_HOST)', !o.integrations.ai && 'IA (ANTHROPIC_API_KEY)'].filter(Boolean).join(', ')}.</div>
+        <div className="alert warning">Integrações pendentes: {[!o.integrations.payments && 'pagamentos (conecte o Stripe na aba Pagamentos)', !o.integrations.email && 'e-mail (SMTP_HOST)', !o.integrations.ai && 'IA (ANTHROPIC_API_KEY)'].filter(Boolean).join(', ')}.</div>
       )}
       <div className="stat-grid">
         <Stat k="MRR" v={fmtMoney(o.mrr_cents)} d={`ARR ${fmtMoney(o.arr_cents)}`} />
@@ -152,7 +152,9 @@ function PaymentsTab() {
   useEffect(() => { api.get('/admin/payments').then(setRows); }, []);
   return (
     <>
-      <H title="Pagamentos" lead="Faturas registradas pelo gateway de pagamentos." />
+      <H title="Pagamentos" lead="Conexão com o Stripe e faturas registradas." />
+      <StripeConnection />
+      <div className="section-title" style={{ marginTop: 28 }}>Faturas</div>
       {!rows ? <Spinner /> : rows.length === 0 ? <div className="muted">Nenhum pagamento registrado.</div> : (
         <div className="table-wrap"><table className="table"><thead><tr><th>Data</th><th>Cliente</th><th>Descrição</th><th>Valor</th><th>Status</th></tr></thead><tbody>
           {rows.map((p) => <tr key={p.id}><td className="small">{fmtDateTime(p.created_at)}</td><td className="small">@{p.username || '—'}</td><td className="small">{p.description || '—'}</td><td>{fmtMoney(p.amount_cents, p.currency)}</td><td><span className={`badge ${p.status === 'paid' ? 'success' : p.status === 'failed' ? 'danger' : ''}`}>{{ paid: 'Pago', failed: 'Falhou', refunded: 'Reembolsado' }[p.status] || p.status}</span></td></tr>)}
@@ -163,6 +165,60 @@ function PaymentsTab() {
 }
 
 const LIMIT_FIELDS = [['max_communities', 'Comunidades por usuário'], ['max_members', 'Membros por comunidade'], ['storage_mb', 'Armazenamento por usuário (MB)'], ['max_upload_mb', 'Tamanho máx. de arquivo (MB)'], ['max_roles', 'Cargos por comunidade'], ['max_webhooks', 'Webhooks por comunidade'], ['ai_requests_month', 'Solicitações de IA/mês por comunidade']];
+function StripeConnection() {
+  const { toast, toastError, confirm } = useUi();
+  const [st, setSt] = useState(null);
+  const [key, setKey] = useState('');
+  const [wh, setWh] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get('/admin/stripe').then(setSt).catch(toastError); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!st) return <Spinner />;
+  const save = async (patch, done) => {
+    setBusy(true);
+    try { setSt(await api.put('/admin/stripe', patch)); done(); toast({ type: 'success', title: 'Stripe atualizado' }); } catch (e) { toastError(e); } finally { setBusy(false); }
+  };
+  const disconnect = async () => {
+    if (!(await confirm({ title: 'Desconectar o Stripe?', body: 'Novas assinaturas ficam indisponíveis até você conectar de novo. Assinaturas existentes continuam no Stripe.', danger: true, confirmLabel: 'Desconectar' }))) return;
+    try { setSt(await api.del('/admin/stripe')); } catch (e) { toastError(e); }
+  };
+  const fromEnv = st.key_source === 'env';
+  return (
+    <div className="card" style={{ padding: 20 }}>
+      <div className="row between wrap" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 10 }}>
+          <CreditCard size={20} />
+          <strong>Stripe</strong>
+          {st.configured
+            ? <span className={`badge ${st.mode === 'live' ? 'success' : 'warning'}`}>{st.mode === 'live' ? 'Conectado · cobranças reais' : 'Conectado · modo de teste'}</span>
+            : <span className="badge">Não conectado</span>}
+        </div>
+        {st.configured && !fromEnv && <button className="btn sm danger" onClick={disconnect}>Desconectar</button>}
+      </div>
+      {st.configured && <div className="small muted" style={{ marginTop: 8 }}>Chave: <span className="code">{st.key_hint}</span>{fromEnv && ' (definida no servidor)'}</div>}
+      {!fromEnv && (
+        <div className="field" style={{ marginTop: 16 }}>
+          <label>{st.configured ? 'Trocar chave secreta' : 'Chave secreta do Stripe'}</label>
+          <div className="row">
+            <input className="input" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk_test_... ou sk_live_..." />
+            <button className="btn primary" disabled={busy || !key.trim()} onClick={() => save({ secret_key: key.trim() }, () => setKey(''))}>{busy ? 'Conferindo…' : 'Conectar'}</button>
+          </div>
+          <span className="hint">No Stripe: Desenvolvedores → Chaves de API → Chave secreta. Com uma chave <b>sk_test_</b> nada é cobrado de verdade (cartão de teste 4242 4242 4242 4242). A chave é conferida com o Stripe antes de ser salva e nunca volta a ser exibida.</span>
+        </div>
+      )}
+      <div className="field" style={{ marginTop: 16 }}>
+        <label>Webhook {st.webhook_configured ? <span className="badge success" style={{ marginLeft: 6 }}>configurado</span> : <span className="badge" style={{ marginLeft: 6 }}>opcional</span>}</label>
+        <span className="hint">Mantém renovações, falhas de pagamento e cancelamentos feitos no Stripe em dia. Precisa do app publicado na internet. No Stripe, crie um endpoint em Desenvolvedores → Webhooks com o endereço <span className="code">{st.webhook_url}</span> e os eventos checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid e invoice.payment_failed. Depois cole aqui o segredo de assinatura.</span>
+        {st.webhook_source !== 'env' && (
+          <div className="row" style={{ marginTop: 8 }}>
+            <input className="input" type="password" autoComplete="off" value={wh} onChange={(e) => setWh(e.target.value)} placeholder="whsec_..." />
+            <button className="btn" disabled={busy || !wh.trim()} onClick={() => save({ webhook_secret: wh.trim() }, () => setWh(''))}>Salvar</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const FEATURE_FIELDS = [['stats', 'Estatísticas avançadas'], ['custom_branding', 'Personalização avançada'], ['integrations', 'Integrações e bots'], ['audit_log', 'Registro de auditoria'], ['advanced_moderation', 'Moderação avançada'], ['automation', 'Automação e relatórios'], ['ai', 'Assistente de IA'], ['priority_support', 'Suporte prioritário']];
 
 function PlansTab() {

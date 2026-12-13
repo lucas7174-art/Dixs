@@ -9,6 +9,7 @@ import { getSettings, updateSettings } from '../lib/settings.js';
 import { onlineCount } from '../realtime/presence.js';
 import { disconnectUser, emitTo, rooms } from '../realtime/hub.js';
 import { billingConfigured } from './billing.js';
+import { getStripe, stripeStatus, verifyStripeKey, saveStripeSecretKey, saveStripeWebhookSecret } from '../lib/stripe.js';
 import { mailConfigured } from '../lib/mailer.js';
 import { notify } from '../lib/notify.js';
 import { log } from '../lib/logger.js';
@@ -108,8 +109,9 @@ r.post('/subscriptions/:id/cancel', ah(async (req, res) => {
   const s = db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(req.params.id);
   if (!s) throw notFound();
   if (s.provider === 'stripe') {
-    const Stripe = (await import('stripe')).default;
-    await new Stripe(process.env.STRIPE_SECRET_KEY).subscriptions.cancel(s.provider_subscription_id);
+    const stripe = getStripe();
+    if (!stripe) throw badRequest('Stripe não está conectado; não é possível cancelar essa assinatura no gateway.');
+    await stripe.subscriptions.cancel(s.provider_subscription_id);
   }
   db.prepare("UPDATE subscriptions SET status = 'canceled', canceled_at = ?, updated_at = ? WHERE id = ?").run(now(), now(), s.id);
   emitTo(rooms.user(s.user_id), 'billing:update', {});
@@ -118,6 +120,34 @@ r.post('/subscriptions/:id/cancel', ah(async (req, res) => {
 
 r.get('/payments', ah(async (_req, res) => {
   res.json(db.prepare('SELECT p.*, u.username, u.email FROM payments p LEFT JOIN users u ON u.id = p.user_id ORDER BY p.created_at DESC LIMIT 200').all());
+}));
+
+// ---- Stripe connection (keys can be pasted here instead of editing the server's .env) ----------
+r.get('/stripe', ah(async (_req, res) => res.json(stripeStatus())));
+r.put('/stripe', ah(async (req, res) => {
+  const body = parse(z.object({
+    secret_key: z.string().trim().regex(/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/, 'A chave secreta começa com sk_test_ ou sk_live_.').optional(),
+    webhook_secret: z.string().trim().regex(/^whsec_[A-Za-z0-9]+$/, 'O segredo do webhook começa com whsec_.').optional(),
+  }), req.body);
+  const st = stripeStatus();
+  if (body.secret_key) {
+    if (st.key_source === 'env') throw badRequest('A chave está definida no servidor (STRIPE_SECRET_KEY) e não pode ser trocada pelo painel.');
+    try { await verifyStripeKey(body.secret_key); } catch (err) { throw badRequest(err.message); }
+    saveStripeSecretKey(body.secret_key);
+  }
+  if (body.webhook_secret) {
+    if (st.webhook_source === 'env') throw badRequest('O segredo do webhook está definido no servidor (STRIPE_WEBHOOK_SECRET).');
+    saveStripeWebhookSecret(body.webhook_secret);
+  }
+  log.info('stripe settings updated', { admin: req.user.id, key: !!body.secret_key, webhook: !!body.webhook_secret });
+  res.json(stripeStatus());
+}));
+r.delete('/stripe', ah(async (req, res) => {
+  if (stripeStatus().key_source === 'env') throw badRequest('A chave está definida no servidor (STRIPE_SECRET_KEY).');
+  saveStripeSecretKey(null);
+  saveStripeWebhookSecret(null);
+  log.info('stripe disconnected', { admin: req.user.id });
+  res.json(stripeStatus());
 }));
 
 // ---- Plans (limits & benefits are configurable) ------------------------------------------

@@ -258,6 +258,25 @@ test('platform admin: overview, manual plan grant, plan editing', async () => {
   assert.equal(r.data.plans.find((p) => p.key === 'pro').price_yearly_cents, Math.round(2990 * 12 * 0.8));
 });
 
+test('platform admin: Stripe connection from the panel', async () => {
+  let r = await bob.call('GET', '/api/admin/stripe');
+  assert.equal(r.status, 403);
+  r = await alice.call('GET', '/api/admin/stripe');
+  assert.equal(r.status, 200);
+  assert.equal(r.data.configured, false);
+  assert.match(r.data.webhook_url, /\/api\/billing\/webhook$/);
+  r = await alice.call('PUT', '/api/admin/stripe', { secret_key: 'pk_test_abc' });
+  assert.equal(r.status, 400, 'publishable key rejected');
+  r = await alice.call('PUT', '/api/admin/stripe', { webhook_secret: 'whsec_abc123' });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.webhook_configured, true);
+  assert.equal(JSON.stringify(r.data).includes('whsec_abc123'), false, 'secret never returned');
+  r = await alice.call('GET', '/api/admin/settings');
+  assert.equal(JSON.stringify(r.data).includes('whsec_'), false, 'secrets not in public settings');
+  r = await alice.call('DELETE', '/api/admin/stripe');
+  assert.equal(r.data.webhook_configured, false);
+});
+
 test('webhook posts into channel', async () => {
   let r = await alice.call('POST', `/api/communities/${community.id}/webhooks`, { name: 'CI', channel_id: general.id });
   assert.equal(r.status, 201);
