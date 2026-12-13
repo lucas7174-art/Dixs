@@ -10,6 +10,7 @@
     "build": "npm --prefix web run build",
     "start": "npm --prefix server start",
     "test": "npm --prefix server test",
-    "lint": "npm --prefix web run lint"
+    "lint": "npm --prefix web run lint",
+    "iniciar": "npm run install:all && npm run build && npm start"
   }
 }
